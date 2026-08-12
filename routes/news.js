@@ -2,15 +2,14 @@ const express = require("express");
 const router = express.Router();
 const { readDB, writeDB } = require("../db");
 const requireAdmin = require("../middleware/requireAdmin");
+const upload = require("../middleware/upload");
 
-// GET /api/news -> كل الأخبار (متاحة لأي حد، مفيش حماية هنا)
 router.get("/", (req, res) => {
   const db = readDB();
   res.json(db.news);
 });
 
-// POST /api/news -> إضافة خبر جديد — محمية، لازم توكن أدمن صحيح
-router.post("/", requireAdmin, (req, res) => {
+router.post("/", requireAdmin, upload.single("image"), (req, res) => {
   const { title, des, date } = req.body;
 
   if (!title || !des || !date) {
@@ -19,15 +18,16 @@ router.post("/", requireAdmin, (req, res) => {
       .json({ error: "لازم تبعت العنوان (title) والوصف (des) والتاريخ (date)" });
   }
 
+  const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
+
   const db = readDB();
-  const newItem = { id: Date.now(), title, des, date };
+  const newItem = { id: Date.now(), title, des, date, imageUrl };
   db.news.push(newItem);
   writeDB(db);
 
   res.status(201).json(newItem);
 });
 
-// DELETE /api/news/:id -> حذف خبر — محمية برضو
 router.delete("/:id", requireAdmin, (req, res) => {
   const db = readDB();
   const before = db.news.length;
